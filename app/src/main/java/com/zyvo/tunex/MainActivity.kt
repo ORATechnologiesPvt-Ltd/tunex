@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                             snap.currentTask != lastSpoken &&
                             TuneXRuntime.settings.value.speakResults
                         ) {
-                            lastSpoken = snap.currentTask!!
+                            lastSpoken = snap.currentTask.orEmpty()
                             voice.speak(snap.statusText)
                         }
                     }
