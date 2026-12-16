@@ -1,6 +1,21 @@
 package com.zyvo.tunex.ai
 
 import com.zyvo.tunex.core.Outcome
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.headers
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.put
 
 interface AiProvider {
     val label: String
@@ -21,13 +36,10 @@ class OpenAiCompatibleProvider(
     override val label: String = "OpenAI-compatible"
 ) : AiProvider {
 
-    private val json = kotlinx.serialization.json.Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private val client = io.ktor.client.HttpClient(io.ktor.client.engine.cio.CIO) {
-        install(io.ktor.client.plugins.HttpTimeout) {
+    private val client = HttpClient(CIO) {
+        install(HttpTimeout) {
             connectTimeoutMillis = 15_000
             requestTimeoutMillis = 60_000
             socketTimeoutMillis = 60_000
@@ -40,36 +52,36 @@ class OpenAiCompatibleProvider(
         if (apiKey.isBlank()) return Outcome.Failure("API key is empty — add it in Settings")
 
         return try {
-            val userContent = kotlinx.serialization.json.buildJsonArray {
-                add(kotlinx.serialization.json.buildJsonObject {
-                    put("type", kotlinx.serialization.json.JsonPrimitive("text"))
-                    put("text", kotlinx.serialization.json.JsonPrimitive(user))
+            val userContent = buildJsonArray {
+                add(buildJsonObject {
+                    put("type", JsonPrimitive("text"))
+                    put("text", JsonPrimitive(user))
                 })
                 if (useVision && !imageBase64.isNullOrBlank()) {
-                    add(kotlinx.serialization.json.buildJsonObject {
-                        put("type", kotlinx.serialization.json.JsonPrimitive("image_url"))
-                        put("image_url", kotlinx.serialization.json.buildJsonObject {
-                            put("url", kotlinx.serialization.json.JsonPrimitive("data:image/jpeg;base64,$imageBase64"))
-                            put("detail", kotlinx.serialization.json.JsonPrimitive("high"))
+                    add(buildJsonObject {
+                        put("type", JsonPrimitive("image_url"))
+                        put("image_url", buildJsonObject {
+                            put("url", JsonPrimitive("data:image/jpeg;base64,$imageBase64"))
+                            put("detail", JsonPrimitive("high"))
                         })
                     })
                 }
             }
 
-            val body = kotlinx.serialization.json.buildJsonObject {
-                put("model", kotlinx.serialization.json.JsonPrimitive(model))
-                put("temperature", kotlinx.serialization.json.JsonPrimitive(0.2))
-                put("max_tokens", kotlinx.serialization.json.JsonPrimitive(1200))
-                put("response_format", kotlinx.serialization.json.buildJsonObject {
-                    put("type", kotlinx.serialization.json.JsonPrimitive("json_object"))
+            val body = buildJsonObject {
+                put("model", JsonPrimitive(model))
+                put("temperature", JsonPrimitive(0.2))
+                put("max_tokens", JsonPrimitive(1200))
+                put("response_format", buildJsonObject {
+                    put("type", JsonPrimitive("json_object"))
                 })
-                put("messages", kotlinx.serialization.json.buildJsonArray {
-                    add(kotlinx.serialization.json.buildJsonObject {
-                        put("role", kotlinx.serialization.json.JsonPrimitive("system"))
-                        put("content", kotlinx.serialization.json.JsonPrimitive(system))
+                put("messages", buildJsonArray {
+                    add(buildJsonObject {
+                        put("role", JsonPrimitive("system"))
+                        put("content", JsonPrimitive(system))
                     })
-                    add(kotlinx.serialization.json.buildJsonObject {
-                        put("role", kotlinx.serialization.json.JsonPrimitive("user"))
+                    add(buildJsonObject {
+                        put("role", JsonPrimitive("user"))
                         put("content", userContent)
                     })
                 })
@@ -77,24 +89,24 @@ class OpenAiCompatibleProvider(
 
             val endpoint = baseUrl.trimEnd('/') + "/chat/completions"
             val response = client.post(endpoint) {
-                io.ktor.http.headers.append("Authorization", "Bearer $apiKey")
-                io.ktor.http.contentType(io.ktor.http.ContentType.Application.Json)
+                headers.append("Authorization", "Bearer $apiKey")
+                contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
-            val raw = response.bodyAsText()
+            val raw = response.body<String>()
             if (response.status.value !in 200..299) {
-                throw IllegalStateException("HTTP ${response.status.value}: ${raw.take(240)}")
+                return Outcome.Failure("HTTP ${response.status.value}: ${raw.take(240)}")
             }
             val root = json.parseToJsonElement(raw).jsonObject
             val content = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject
-                ?.get("message")?.jsonObject?.get("content")?.takeUnless { it is kotlinx.serialization.json.JsonNull }
+                ?.get("message")?.jsonObject?.get("content")?.takeUnless { it is JsonNull }
                 ?.jsonPrimitive?.content
-                ?: throw IllegalStateException("Empty model response: ${raw.take(240)}")
+                ?: return Outcome.Failure("Empty model response: ${raw.take(240)}")
 
             val cleaned = content.trim()
                 .removePrefix("```json").removePrefix("```")
                 .removeSuffix("```").trim()
-            Outcome.Success(json.decodeFromString<AiDecision>(cleaned))
+            Outcome.Success(json.decodeFromString(cleaned))
         } catch (t: Throwable) {
             Outcome.Failure(t.message ?: t::class.java.simpleName, t)
         }
