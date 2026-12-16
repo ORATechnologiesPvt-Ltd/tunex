@@ -6,6 +6,6 @@ import com.zyvo.tunex.core.TuneXRuntime
 class TuneXApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        TuneXRuntime.init(this)
+        runCatching { TuneXRuntime.init(this) }
     }
 }

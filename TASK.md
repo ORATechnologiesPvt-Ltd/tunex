@@ -23,8 +23,8 @@ PLAN / decisions taken (2026-12-16):
 - [x] 6. Implement agent observe-act-verify loop, memory, error handling
 - [x] 7. Implement Ktor localhost server + foreground service + WS events
 - [x] 8. Implement voice (STT/TTS) + monochrome Compose UI (Home/Task/Settings/History)
-- [ ] 9. Wire manifest, permissions, resources, icon; build via GitHub Actions
-- [ ] 10. Fix build errors, verify APK dex strings, deliver link + honest status
+- [x] 9. Wire manifest, permissions, resources, icon; build via GitHub Actions
+- [x] 10. Fix build errors, verify APK dex strings, deliver link + honest status
 
 ## Key decisions / compatibility notes
 
@@ -34,4 +34,8 @@ PLAN / decisions taken (2026-12-16):
 - Screenshot capture is on-demand only, never continuous.
 - AI adapter verified against official OpenAI Chat Completions docs (2026-12-16): POST /chat/completions, base64 image_url data URL, response_format json_object.
 
-NOW: Step 9 — push to GitHub and run the cloud build.
+RESULT (2026-12-16): GitHub Actions run 49777706421 = success (commit ec89f0e). Release `apk-7`, asset `app-debug.apk` (18,967,342 bytes). Dex verified: `chat/completions`, `WAITING_FOR_APPROVAL`, `127.0.0.1`, `requires_approval`, Keystore alias and safety strings all present.
+
+Setup required on device before the agent can act: enable TUNEX Accessibility Service in Settings > Accessibility; grant screen-capture consent from Settings screen; grant microphone + notifications; enter API key/model in Settings.
+
+NOW: Complete. User must install the APK and enable the two permissions.

@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        TuneXForegroundService.start(this)
+        runCatching { TuneXForegroundService.start(this) }
         requestCorePermissions()
 
         setContent {
