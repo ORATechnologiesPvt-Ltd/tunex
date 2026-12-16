@@ -47,7 +47,7 @@ class VoiceController(private val context: Context) {
                 override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() = _listening.compareAndSet(true, false)
+                override fun onEndOfSpeech() { _listening.compareAndSet(true, false) }
                 override fun onError(error: Int) {
                     _listening.value = false
                     _errors.tryEmit("Speech recognition error: $error")
@@ -85,12 +85,13 @@ class VoiceController(private val context: Context) {
             tts = TextToSpeech(context.applicationContext) { status ->
                 ttsReady = status == TextToSpeech.SUCCESS
                 if (ttsReady) speakNow(text) else _errors.tryEmit("Text-to-speech unavailable")
+                Unit
             }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = _speaking.compareAndSet(false, true)
-                override fun onDone(utteranceId: String?) = _speaking.compareAndSet(true, false)
+                override fun onStart(utteranceId: String?) { _speaking.compareAndSet(false, true) }
+                override fun onDone(utteranceId: String?) { _speaking.compareAndSet(true, false) }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) = _speaking.compareAndSet(true, false)
+                override fun onError(utteranceId: String?) { _speaking.compareAndSet(true, false) }
             })
         } else if (ttsReady) speakNow(text)
     }

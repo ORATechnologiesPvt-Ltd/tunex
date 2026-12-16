@@ -6,6 +6,7 @@ import com.zyvo.tunex.core.AgentSnapshot
 import com.zyvo.tunex.core.TuneXRuntime
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.cio.CIO
@@ -21,7 +22,6 @@ import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.send
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -106,7 +106,7 @@ object LocalServer {
                     }
                     webSocket("/events") {
                         send(json.encodeToString(AgentSnapshot.serializer(), TuneXRuntime.snapshot.value))
-                        TuneXRuntime.snapshot.distinctUntilChanged().collect { snap ->
+                        TuneXRuntime.snapshot.collect { snap ->
                             send(json.encodeToString(AgentSnapshot.serializer(), snap))
                         }
                     }

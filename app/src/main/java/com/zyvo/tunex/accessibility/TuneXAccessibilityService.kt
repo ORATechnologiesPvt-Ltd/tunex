@@ -22,14 +22,16 @@ class TuneXAccessibilityService : AccessibilityService() {
         var instance: TuneXAccessibilityService? = null
             private set
 
-        fun isEnabled(context: Context): Boolean = try {
-            val flat = Settings.Secure.getString(
-                context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            ) ?: return false
-            val cmp = ComponentName(context, TuneXAccessibilityService::class.java).flattenToString()
-            flat.split(':').any { it.equals(cmp, ignoreCase = true) }
-        } catch (_: Throwable) {
-            false
+        fun isEnabled(context: Context): Boolean {
+            return try {
+                val flat = Settings.Secure.getString(
+                    context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                ) ?: return false
+                val cmp = ComponentName(context, TuneXAccessibilityService::class.java).flattenToString()
+                flat.split(':').any { it.equals(cmp, ignoreCase = true) }
+            } catch (_: Throwable) {
+                false
+            }
         }
     }
 

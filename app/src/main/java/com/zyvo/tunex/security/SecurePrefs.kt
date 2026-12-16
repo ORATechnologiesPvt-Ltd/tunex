@@ -2,7 +2,10 @@ package com.zyvo.tunex.security
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.Base64
+import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -24,23 +27,18 @@ object SecurePrefs {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private fun secretKey(): SecretKey {
-        val ks = android.security.keystore.KeyStore.getInstance("AndroidKeyStore")
+        val ks = KeyStore.getInstance("AndroidKeyStore")
         ks.load(null)
-        (ks.getEntry(KEY_ALIAS, null) as? android.security.keystore.KeyStore.SecretKeyEntry)?.let {
-            return it.secretKey
-        }
-        val spec = android.security.keystore.KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
-            android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
-                android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+        val existing = ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
+        if (existing != null) return existing.secretKey
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
-            .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setRandomizedEncryptionRequired(true)
             .build()
-        val kg = KeyGenerator.getInstance(
-            android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
-        )
+        val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         kg.init(spec)
         return kg.generateKey()
     }
@@ -56,16 +54,18 @@ object SecurePrefs {
         return Base64.encodeToString(packed, Base64.NO_WRAP)
     }
 
-    private fun decrypt(packedB64: String): String? = try {
-        val packed = Base64.decode(packedB64, Base64.NO_WRAP)
-        if (packed.size <= IV_BYTES) return null
-        val iv = packed.copyOfRange(0, IV_BYTES)
-        val body = packed.copyOfRange(IV_BYTES, packed.size)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        String(cipher.doFinal(body), Charsets.UTF_8)
-    } catch (_: Exception) {
-        null
+    private fun decrypt(packedB64: String): String? {
+        return try {
+            val packed = Base64.decode(packedB64, Base64.NO_WRAP)
+            if (packed.size <= IV_BYTES) return null
+            val iv = packed.copyOfRange(0, IV_BYTES)
+            val body = packed.copyOfRange(IV_BYTES, packed.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            String(cipher.doFinal(body), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun put(context: Context, key: String, value: String) {

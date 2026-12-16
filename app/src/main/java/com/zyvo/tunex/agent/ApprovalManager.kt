@@ -3,7 +3,7 @@ package com.zyvo.tunex.agent
 import com.zyvo.tunex.core.ApprovalRequest
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Human-in-the-loop gate. The agent suspends until the user answers. */
 class ApprovalManager {
